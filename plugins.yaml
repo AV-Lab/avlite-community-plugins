@@ -4,21 +4,16 @@
 plugins:
   - name: avlite-behavior-hdmap
     display_name: AVLite Behavior Planning
-    description: Road/race behavior planning, task-driven planner switching, parking missions and test scenarios.
+    description: "Road and race behavior planning: traffic rules, following, overtaking and parking."
     repository: https://github.com/codhuck/avilite_behavior_planning
     version: latest
     author: codhuck
     category:
-      - GlobalPlannerStrategy
       - LocalPlanningStrategy
       - TaskStrategy
-      - DetectionStrategy
-      - ControlStrategy
-      - ExecutionStrategy
-      - WorldBridge
     min_avlite_version: "0.6.7"
     require_ros: false
-    dependency_notes: "Stock AVLite 0.6.7 uses the included SyncExecuter and BasicSim compatibility adapters. Standard-executor mission support requires the proposed core lifecycle changes; remote ROS planner switching is not implemented. BasicSim examples need no external simulator or model assets. Optional camera/LiDAR examples require a compatible CARLA bridge, server, Python API and model assets."
+    dependency_notes: "Optional CARLA examples require a compatible bridge and server; sensor examples also require model assets."
     site_url: https://github.com/codhuck/avilite_behavior_planning/tree/main/docs
 
   - name: avlite-bridge-carla
