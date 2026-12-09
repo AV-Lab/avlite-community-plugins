@@ -16,6 +16,7 @@ A central registry of community-maintained plugins for [AVLite](https://github.c
 | `author`              | string          | yes      | Author name, GitHub user, or organization that maintains the plugin. |
 | `category`            | list of strings | yes      | One or more categories that describe the plugin. See [Categories](#categories) below. |
 | `min_avlite_version`  | string          | no       | Minimum AVLite version required (semver, e.g. `0.4.5`). Omit or leave empty if unknown. |
+| `plugin_subdir`       | string          | no       | Relative POSIX path (no leading `/`, no `..`) to the importable plugin package when the repository is a monorepo. AVLite 0.6.7+ stores it in the `.avlite-registry.yaml` sidecar and loads that directory instead of the repository root; the directory must contain `__init__.py`. Omit when the plugin lives at the repository root. |
 | `require_ros`         | bool            | no       | `true` if the plugin needs ROS 2 at runtime. Omit or `false` if it does not. |
 | `min_ros_version`     | string          | no       | Oldest ROS 2 distro name this plugin supports (e.g. `humble`). Ignored unless `require_ros` is `true`. Omit for any installed ROS 2. |
 | `max_ros_version`     | string          | no       | Newest ROS 2 distro name this plugin supports (e.g. `jazzy`). Omit for no upper bound. |
@@ -73,6 +74,7 @@ plugins:
     category:
       - PerceptionStrategy
     min_avlite_version: "0.4.5"
+    plugin_subdir: ""
     require_ros: false
     min_ros_version: ""
     max_ros_version: ""
@@ -111,6 +113,7 @@ To add or update a plugin in this registry:
 - WorldBridge plugins may include `launch.sh` at the repository root. AVLite warns and can run it in the background to start a vehicle platform or simulator (for example CARLA). The process keeps running after the stack stops.
 - Plugins may include `<name>.yaml` at the repository root (registry `name`, e.g. `avlite-bridge-carla.yaml`; same format as `configs/<profile>.yaml`). After Install or Update, AVLite offers to add it as that profile. `c62_community_plugins` must list only this plugin — AVLite will not install other plugins automatically.
 - `name` is an identifier, not a title: AVLite uses it for the install folder, the `avlite.plugins.<name>` import path, the plugin settings file, and profile entries, so it must stay free of spaces and must not change once published. Set `display_name` when the identifier reads poorly to users.
+- Set `plugin_subdir` to a relative POSIX path (no leading `/`, no `..`) when the importable package is not at the repository root. AVLite 0.6.7+ writes it to the `.avlite-registry.yaml` sidecar and loads that directory, which must contain `__init__.py`.
 - Use `site_url` for a project website or documentation page — not a second copy of `repository`.
 
 ### Removing or Renaming a Plugin

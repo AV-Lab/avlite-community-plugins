@@ -2,6 +2,23 @@
 # Each entry points to an external Git repository (see README.md for schema).
 
 plugins:
+  - name: autodrive_roboracer
+    display_name: AutoDRIVE RoboRacer
+    description: "AutoDRIVE RoboRacer simulator bridge over ROS 2 and a Follow the Gap controller for 1/10-scale cars."
+    repository: https://github.com/HamdanAlhajeri/autodrive-roboracer
+    version: latest
+    author: HamdanAlhajeri
+    category:
+      - WorldBridge
+      - ControlStrategy
+    min_avlite_version: "0.6.7"
+    plugin_subdir: plugins/autodrive_roboracer
+    require_ros: true
+    min_ros_version: humble
+    max_ros_version: jazzy
+    dependency_notes: "ROS 2 Humble or Jazzy and the AutoDRIVE RoboRacer simulator with its ROS 2 API."
+    site_url: https://github.com/HamdanAlhajeri/autodrive-roboracer/blob/main/docs/avlite-plugin.md
+
   - name: avlite-behavior-hdmap
     display_name: AVLite Behavior Planning
     description: "Road and race behavior planning: traffic rules, following, overtaking and parking."
