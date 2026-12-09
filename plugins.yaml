@@ -3,7 +3,7 @@
 
 plugins:
   - name: autodrive_roboracer
-    display_name: AutoDRIVE RoboRacer
+    display_name: RoboRacer Plugin
     description: "AutoDRIVE RoboRacer simulator bridge over ROS 2 and a Follow the Gap controller for 1/10-scale cars."
     repository: https://github.com/HamdanAlhajeri/autodrive-roboracer
     version: latest
