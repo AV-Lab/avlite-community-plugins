@@ -67,21 +67,6 @@ ROS_DISTROS = {
     "rolling",
 }
 
-ALLOWED_CATEGORIES = {
-    "PerceptionStrategy",
-    "DetectionStrategy",
-    "TrackingStrategy",
-    "PredictionStrategy",
-    "LocalizationStrategy",
-    "MappingStrategy",
-    "GlobalPlannerStrategy",
-    "LocalPlanningStrategy",
-    "ControlStrategy",
-    "ExecutionStrategy",
-    "WorldBridge",
-    "AppStrategy",
-}
-
 # Official plugins use kebab-case (`avlite-bridge-carla`); community plugins
 # often use snake_case. Accept letters/digits separated by hyphens or underscores.
 NAME_RE = re.compile(r"^[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*$")
@@ -95,6 +80,7 @@ DESCRIPTION_MAX_LEN = 100
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PLUGINS_YAML = REPO_ROOT / "plugins.yaml"
+README_MD = REPO_ROOT / "README.md"
 
 
 class Problems:
@@ -121,6 +107,24 @@ class Problems:
         return 0
 
 
+def readme_categories(problems: Problems) -> set[str]:
+    if not README_MD.is_file():
+        problems.error(f"{README_MD} does not exist")
+        return set()
+    section = re.search(
+        r"^### Categories\n(.*?)(?=^### |\Z)",
+        README_MD.read_text(),
+        re.M | re.S,
+    )
+    if not section:
+        problems.error("README.md is missing a ### Categories section")
+        return set()
+    names = re.findall(r"^- `([^`]+)`", section.group(1), re.M)
+    if not names:
+        problems.error("README.md ### Categories section lists no categories")
+    return set(names)
+
+
 def load_plugins(problems: Problems) -> list[dict[str, Any]]:
     if not PLUGINS_YAML.is_file():
         problems.error(f"{PLUGINS_YAML} does not exist")
@@ -140,7 +144,9 @@ def load_plugins(problems: Problems) -> list[dict[str, Any]]:
     return plugins
 
 
-def validate_entry(idx: int, entry: Any, problems: Problems) -> None:
+def validate_entry(
+    idx: int, entry: Any, problems: Problems, allowed_categories: set[str]
+) -> None:
     label = f"plugins[{idx}]"
     if not isinstance(entry, dict):
         problems.error(f"{label} must be a mapping, got {type(entry).__name__}")
@@ -195,10 +201,10 @@ def validate_entry(idx: int, entry: Any, problems: Problems) -> None:
         for i, item in enumerate(cat):
             if not isinstance(item, str) or not item.strip():
                 problems.error(f"{label}: category[{i}] must be a non-empty string")
-            elif item not in ALLOWED_CATEGORIES:
+            elif item not in allowed_categories:
                 problems.error(
                     f"{label}: category[{i}] `{item}` is not one of "
-                    f"{sorted(ALLOWED_CATEGORIES)}"
+                    f"{sorted(allowed_categories)}"
                 )
 
     # Repository URL
@@ -395,10 +401,11 @@ def main() -> int:
     args = parser.parse_args()
 
     problems = Problems()
+    allowed_categories = readme_categories(problems)
     plugins = load_plugins(problems)
     if plugins:
         for i, entry in enumerate(plugins):
-            validate_entry(i, entry, problems)
+            validate_entry(i, entry, problems, allowed_categories)
         validate_collection(plugins, problems)
         if args.check_remote:
             validate_remote(plugins, problems)
