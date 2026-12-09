@@ -7,9 +7,10 @@ This script enforces the contribution guidelines described in the project README
 * Every plugin entry has the required fields with the correct types.
 * `name` is unique, uses kebab-case or snake_case (no spaces).
 * `category` is a list containing one or more of the standard categories listed in the README.
-* Optional `display_name` / `min_avlite_version` / `require_ros` / `min_ros_version` /
-  `max_ros_version` / `dependency_notes` / `site_url` have the correct types when present,
-  and a non-empty `site_url` is a valid URL.
+* Optional `display_name` / `min_avlite_version` / `plugin_subdir` / `require_ros` /
+  `min_ros_version` / `max_ros_version` / `dependency_notes` / `site_url` have the correct
+  types when present. A non-empty `plugin_subdir` is a relative POSIX path with no
+  leading `/` and no `..`. A non-empty `site_url` is a valid URL.
 * `description` is short (<= 100 characters as recommended by the guidelines).
 * `repository` is a valid public Git URL (http(s) or git@).
 * `version` is either `latest` or looks like a (semver-ish) tag.
@@ -18,7 +19,8 @@ This script enforces the contribution guidelines described in the project README
 * Optionally (when `--check-remote` is given and `GITHUB_TOKEN` is available),
   each referenced GitHub repository is reachable, public, has a README,
   has a LICENSE, and — when `version` is not `latest` — exposes a tag/release
-  matching the declared version.
+  matching the declared version. When `plugin_subdir` is set, that directory
+  exists in the repository.
 
 Exits with status 0 when all checks pass, 1 otherwise. All discovered problems
 are printed to stdout to make the GitHub Actions log easy to read.
@@ -33,8 +35,9 @@ import re
 import sys
 import urllib.error
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import quote
 
 import yaml
 
@@ -50,6 +53,7 @@ REQUIRED_FIELDS: dict[str, type] = {
 OPTIONAL_FIELDS: dict[str, type] = {
     "display_name": str,
     "min_avlite_version": str,
+    "plugin_subdir": str,
     "require_ros": bool,
     "min_ros_version": str,
     "max_ros_version": str,
@@ -142,6 +146,18 @@ def load_plugins(problems: Problems) -> list[dict[str, Any]]:
         problems.error("`plugins` must be a list")
         return []
     return plugins
+
+
+def _relative_plugin_subdir(value: str) -> str | None:
+    raw = value.strip()
+    if not raw:
+        return ""
+    if "\\" in raw:
+        return None
+    path = PurePosixPath(raw)
+    if path.is_absolute() or ".." in path.parts:
+        return None
+    return path.as_posix()
 
 
 def validate_entry(
@@ -245,6 +261,13 @@ def validate_entry(
                 f"{label}: `{field}` {value!r} is not a known ROS 2 distro "
                 f"({', '.join(sorted(ROS_DISTROS))})"
             )
+
+    subdir = entry.get("plugin_subdir")
+    if isinstance(subdir, str) and _relative_plugin_subdir(subdir) is None:
+        problems.error(
+            f"{label}: `plugin_subdir` must be a relative POSIX path "
+            f"with no leading '/' and no '..': {subdir!r}"
+        )
 
     # Optional site_url format (empty string allowed)
     site = entry.get("site_url")
@@ -375,7 +398,11 @@ def validate_remote(plugins: list[dict[str, Any]], problems: Problems) -> None:
             )
 
         # Tag matches version
-        if isinstance(version, str) and version and version != "latest":
+        default_branch = payload.get("default_branch")
+        tree_ref = default_branch if isinstance(default_branch, str) and default_branch else None
+        pinned = isinstance(version, str) and version not in ("", "latest")
+        check_subdir = not pinned
+        if pinned:
             status, _ = _gh_get(f"/repos/{owner}/{repo}/git/ref/tags/{version}", token)
             if status == 404:
                 # try with a leading 'v'
@@ -388,6 +415,39 @@ def validate_remote(plugins: list[dict[str, Any]], problems: Problems) -> None:
                         f"plugin `{name}`: no tag matching version `{version}` "
                         f"found in {repo_url}"
                     )
+                elif 0 < status2 < 400:
+                    tree_ref = alt
+                    check_subdir = True
+            elif 0 < status < 400:
+                tree_ref = version
+                check_subdir = True
+
+        subdir_value = entry.get("plugin_subdir")
+        subdir = _relative_plugin_subdir(subdir_value) if isinstance(subdir_value, str) else ""
+        if check_subdir and subdir and subdir != ".":
+            ref_query = f"?ref={quote(tree_ref, safe='')}" if tree_ref else ""
+            status, body = _gh_get(
+                f"/repos/{owner}/{repo}/contents/{quote(subdir, safe='/')}{ref_query}",
+                token,
+            )
+            is_dir = isinstance(body, list) or (
+                isinstance(body, dict) and body.get("type") == "dir"
+            )
+            if status == 404:
+                problems.error(
+                    f"plugin `{name}`: `plugin_subdir` {subdir!r} does not exist "
+                    f"in {repo_url}"
+                )
+            elif status == 200 and not is_dir:
+                problems.error(
+                    f"plugin `{name}`: `plugin_subdir` {subdir!r} is not a directory "
+                    f"in {repo_url}"
+                )
+            elif status != 200:
+                detail = body if status == 0 and isinstance(body, str) else f"HTTP {status}"
+                problems.warn(
+                    f"plugin `{name}`: could not verify `plugin_subdir` {subdir!r} ({detail})"
+                )
 
 
 def main() -> int:
@@ -396,7 +456,8 @@ def main() -> int:
         "--check-remote",
         action="store_true",
         help="Also verify that referenced GitHub repositories exist, are public, "
-             "have a LICENSE/README, and expose the declared version tag.",
+             "have a LICENSE/README, expose the declared version tag, and contain "
+             "plugin_subdir when that field is set.",
     )
     args = parser.parse_args()
 
